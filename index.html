@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Immersive Music Player</title>
+    <style>
+        /* --- RESET & BASICS --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            background-color: #1a1a1a;
+        }
+
+        /* --- BACKGROUND LAYERS --- */
+        .bg-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: blur(30px) brightness(0.6);
+            z-index: -1;
+            transform: scale(1.1); /* Prevents white edges from blur */
+        }
+
+        /* --- MAIN CONTAINER --- */
+        .player-container {
+            display: flex;
+            width: 90%;
+            max-width: 1000px;
+            height: 80vh;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+
+        /* --- LEFT SIDE: COVER & CONTROLS --- */
+        .art-section {
+            flex: 1;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .album-art {
+            width: 300px;
+            height: 300px;
+            border-radius: 15px;
+            object-fit: cover;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            margin-bottom: 30px;
+        }
+
+        .song-info {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .song-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .artist-name {
+            font-size: 1.1rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* Custom Audio Controls */
+        .controls {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .progress-container {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        input[type="range"] {
+            flex-grow: 1;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.3);
+            appearance: none;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            background: white;
+            border-radius: 50%;
+        }
+
+        .play-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            background: white;
+            color: #333;
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+        }
+
+        .play-btn:hover {
+            transform: scale(1.05);
+        }
+
+        /* --- RIGHT SIDE: LYRICS --- */
+        .lyrics-section {
+            flex: 1;
+            padding: 40px;
+            overflow-y: hidden; /* Hide scrollbar, handled by JS scroll */
+            position: relative;
+            mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+        }
+
+        .lyrics-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            transition: transform 0.5s ease;
+            padding-top: 50%; /* Space to push first line to center */
+            padding-bottom: 50%;
+        }
+
+        .lyric-line {
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.4);
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            padding: 0 10px;
+            line-height: 1.5;
+        }
+
+        .lyric-line.active {
+            color: #ffffff;
+            font-size: 1.5rem;
+            font-weight: 700;
+            transform: scale(1.05);
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+
+        .lyric-line:hover:not(.active) {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* --- RESPONSIVE DESIGN (MOBILE) --- */
+        @media (max-width: 768px) {
+            body {
+                align-items: flex-start; /* prevent clipping on small screens */
+            }
+            
+            .player-container {
+                flex-direction: column;
+                height: 100vh;
+                width: 100vw;
+                max-width: none;
+                border-radius: 0;
+                border: none;
+            }
+
+            .art-section {
+                flex: 0 0 auto;
+                padding: 20px;
+                padding-top: 50px;
+                background: linear-gradient(to bottom, rgba(0,0,0,0.3), transparent);
+            }
+
+            .album-art {
+                width: 200px;
+                height: 200px;
+                margin-bottom: 20px;
+            }
+
+            .song-title { font-size: 1.4rem; }
+            .lyrics-section {
+                padding: 20px;
+                mask-image: linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%);
+            }
+            .lyric-line { font-size: 1.1rem; }
+            .lyric-line.active { font-size: 1.3rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Dynamic Background Image -->
+    <img src="Cover of Bol Do Na Zara by Armaan Malik, Amaal Mallik, Rashmi Virag.jpg" class="bg-image" id="bg-img" alt="Background">
+
+    <div class="player-container">
+        <!-- Left Section -->
+        <div class="art-section">
+            <img src="Cover of Bol Do Na Zara by Armaan Malik, Amaal Mallik, Rashmi Virag.jpg" class="album-art" id="cover-img" alt="Album Cover">
+            
+            <div class="song-info">
+                <div class="song-title">Bol Do Na Zara</div>
+                <div class="artist-name">Armaan Malik, Amaal Mallik, Rashmi Virag</div>
+            </div>
+
+            <!-- HTML5 Audio Object (Hidden) -->
+            <!-- REPLACE 'your-song.mp3' WITH YOUR FILE -->
+            <audio id="audio-player" src="Bol Do Na Zara_spotdown.org.mp3"></audio>
+
+            <div class="controls">
+                <div class="progress-container">
+                    <span id="current-time">0:00</span>
+                    <input type="range" id="progress-bar" value="0" min="0" step="0.1">
+                    <span id="duration">0:00</span>
+                </div>
+                <button class="play-btn" id="play-btn">▶</button>
+            </div>
+        </div>
+
+        <!-- Right Section -->
+        <div class="lyrics-section" id="lyrics-section">
+            <div class="lyrics-container" id="lyrics-container">
+                <!-- Lyrics injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. SETUP DATA ---
+        // Format: time in seconds (or "mm:ss") and the lyric text.
+        // You can paste your LRC format below (timings must be converted to seconds or handled by parser)
+        const lyricsData = [
+            { time: 0, text: "..." },
+            { time: 28, text: "Itni mohabbat karo na" },
+            { time: 33, text: "Main doob na jaaun kahin" },
+            { time: 39, text: "Waapas kinaare pe aana" },
+            { time: 44, text: "Main bhool na jaaun kahin" },
+            { time: 50, text: "Dekha jabse chehra tera" },
+            { time: 55, text: "Main toh hafton se soya nahi" },
+            { time: 64, text: "Bol do na zara" },            // 1:04 -> 64s
+            { time: 66, text: "Dil mein jo hai chhupa" },    // 1:08 -> 68s
+            { time: 69, text: "Main kisi se kahunga nahi" }, // 1:12 -> 72s
+            { time: 75, text: "Bol do na zara" },            // 1:19 -> 79s
+            { time: 77, text: "Dil mein jo hai chhupa" },    // 1:23 -> 83s
+            { time: 80, text: "Main kisi se kahunga nahi" }, // 1:27 -> 87s
+            { time: 85, text: "Main kisi se kahunga nahi" }, // 1:32 -> 92s
+            { time: 96, text: "..." }, // Instrumental Break
+            { time: 117, text: "Mujhe neend aati nahi hai akele" },
+            { time: 123, text: "Khwaabon mein aaya karo" },
+            { time: 128, text: "Nahi chal sakunga tumhare bina main" },
+            { time: 133, text: "Mera tum sahara bano" },
+            { time: 139, text: "Ek tumhein chahne ke alawa" },
+            { time: 144, text: "Aur kuch humse hoga nahi" },
+
+            // Chorus 2
+            { time: 152, text: "Bol do na zara" },
+            { time: 154, text: "Dil mein jo hai chhupa" },
+            { time: 157, text: "Main kisi se kahunga nahi" },
+            { time: 163, text: "Bol do na zara" },
+            { time: 165, text: "Dil mein jo hai chhupa" },
+            { time: 168, text: "Main kisi se kahunga nahi" },
+            { time: 173, text: "Main kisi se kahunga nahi" },
+            
+            { time: 180, text: "..." }, // Long Instrumental Break
+            
+            // Verse 3
+            { time: 210, text: "Hamari kami tumko mehsoos hogi" },
+            { time: 217, text: "Bheega dengi jab baarishien" },
+            { time: 221, text: "Main bhar kar ke laya hoon aankhon mein apni" },
+            { time: 228, text: "Adhoori si kuch khwahishein" },
+            { time: 233, text: "Rooh se chahne wale aashiq" },
+            { time: 238, text: "Baatein jismon ki karte nahi" },
+            
+            // Chorus 3
+            { time: 247, text: "Bol do na zara" },
+            { time: 249, text: "Dil mein jo hai chhupa" },
+            { time: 252, text: "Main kisi se kahunga nahi" },
+            { time: 258, text: "Bol do na zara" },
+            { time: 260, text: "Dil mein jo hai chhupa" },
+            { time: 263, text: "Main kisi se kahunga nahi" },
+            { time: 268, text: "Main kisi se kahunga nahi" },
+            { time: 280, text: "..." }
+        ];
+
+        // --- 2. DOM ELEMENTS ---
+        const audio = document.getElementById('audio-player');
+        const playBtn = document.getElementById('play-btn');
+        const progressBar = document.getElementById('progress-bar');
+        const currentTimeEl = document.getElementById('current-time');
+        const durationEl = document.getElementById('duration');
+        const lyricsContainer = document.getElementById('lyrics-container');
+
+        let isPlaying = false;
+
+        // --- 3. INITIALIZE LYRICS ---
+        function loadLyrics() {
+            lyricsContainer.innerHTML = ''; // Clear existing
+            lyricsData.forEach((line, index) => {
+                const div = document.createElement('div');
+                div.classList.add('lyric-line');
+                div.innerText = line.text;
+                div.dataset.time = line.time;
+                div.dataset.index = index;
+                
+                // Allow clicking a lyric to jump to that time
+                div.addEventListener('click', () => {
+                    audio.currentTime = line.time;
+                    audio.play();
+                    updatePlayButton(true);
+                });
+                
+                lyricsContainer.appendChild(div);
+            });
+        }
+        loadLyrics();
+
+        // --- 4. PLAYER LOGIC ---
+        
+        // Play/Pause Toggle
+        playBtn.addEventListener('click', () => {
+            if (isPlaying) {
+                audio.pause();
+            } else {
+                audio.play();
+            }
+            updatePlayButton(!isPlaying);
+        });
+
+        function updatePlayButton(playing) {
+            isPlaying = playing;
+            playBtn.innerText = isPlaying ? '⏸' : '▶';
+        }
+
+        // Time Update (Progress & Lyrics Sync)
+        audio.addEventListener('timeupdate', () => {
+            const current = audio.currentTime;
+            const duration = audio.duration;
+
+            // Update Progress Bar
+            if (duration) {
+                progressBar.max = duration;
+                progressBar.value = current;
+                
+                // Time Formatter
+                currentTimeEl.innerText = formatTime(current);
+                durationEl.innerText = formatTime(duration);
+            }
+
+            // Sync Lyrics
+            syncLyrics(current);
+        });
+
+        // Seek Audio
+        progressBar.addEventListener('input', () => {
+            audio.currentTime = progressBar.value;
+        });
+
+        // --- 5. LYRIC SYNC LOGIC ---
+        function syncLyrics(currentTime) {
+            const lines = document.querySelectorAll('.lyric-line');
+            let activeIndex = -1;
+
+            // Find the current active line
+            for (let i = 0; i < lyricsData.length; i++) {
+                if (currentTime >= lyricsData[i].time) {
+                    activeIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // Update UI
+            if (activeIndex !== -1) {
+                // Remove active class from all
+                lines.forEach(line => line.classList.remove('active'));
+                
+                // Add active class to current
+                const activeLine = lines[activeIndex];
+                activeLine.classList.add('active');
+
+                // Smooth Scroll to active line
+                activeLine.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+            }
+        }
+
+        // Helper: Format Seconds to MM:SS
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+        
+        // Audio metadata loaded (sets duration initially)
+        audio.addEventListener('loadedmetadata', () => {
+             durationEl.innerText = formatTime(audio.duration);
+        });
+
+    </script>
+</body>
+</html>
